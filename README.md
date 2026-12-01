@@ -15,7 +15,7 @@ python3 -m harvestlane demo --degraded
 python3 -m unittest
 ```
 
-第二条演示发布迟到修订、隔离坏行和撤回旧条目，输出前后决定、采用的版本和退化原因。演示使用临时目录。若环境已预置 pytest，可再运行 `pytest -q`。日常操作可用 `publish`、`hold`、`rollback`、`outcome` 和 `route-renewal` 子命令，参数接受 JSON 文件或标准输入。
+第二条演示发布迟到修订、隔离坏行和撤回旧条目，输出前后决定、采用的版本和退化原因。演示使用临时目录。若环境已预置 pytest，可再运行 `pytest -q`。日常操作可用 `publish`、`hold`、`rollback`、`outcome` 和 `route-renewal` 子命令，参数接受 JSON 文件或标准输入。`renewal-pages` 子命令按游标逐页浏览召回排序候选：首屏用 `sample_data/page_request.json`（`cursor` 留空），把响应里的 `next_cursor` 填入下一份请求的 `cursor` 即可续翻；翻页途中的冻结、停办与到期会按当前可售状态剔除并由可售候选补足当页配额，同页重试返回原结果，游标绑定请求上下文与目录代际。
 
 ## HTTP
 
@@ -24,7 +24,10 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:18205/healthz
 curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/register.json http://127.0.0.1:18205/releases
 curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/request.json http://127.0.0.1:18205/route-renewal
+curl -fsS -H 'Content-Type: application/json' --data-binary @sample_data/page_request.json http://127.0.0.1:18205/route-renewal/pages
 ```
+
+`POST /route-renewal/pages` 是逐页召回入口（`/route-renewal` 请求体携带 `cursor` 时同样进入翻页）：首页 `cursor` 为空，后续页带上一页响应的 `next_cursor`；协议与不变量见 [接口契约](docs/SPEC.md) 的「逐页召回」一节。
 
 `GET /routes` 列出入口。两个本地 SQLite 数据库使用 WAL，容器将状态写入专用数据卷；宿主机端口仅监听本机。HTTP 面向受信任的运营调用方，角色声明由受信任的调用方提供，服务部署在受保护的本地网络中。调用方需先核验用户身份再传入相应角色。`GET /activity` 可查看代际和当天最近的决定编号。
 

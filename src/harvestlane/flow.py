@@ -4,6 +4,7 @@ from pathlib import Path
 from .model import Candidate, Conflict, Missing, Request, identifier, integer, mapping
 from .renewal_policy.service import Catalog
 from .renewal_recall.service import compile_index, inspect_query
+from .renewal_recall.pagination import PageBook, RenewalPager
 from .cohort_routing.service import distribution, epoch_horizon, validate as check_signal
 from .box_composition.service import available, eligible_revision, validate as check_rules
 from .checkout_lane.service import choose_with_metrics, validate as check_ranking
@@ -42,6 +43,8 @@ class Desk:
         parent = Path(residence)
         self.catalog = Catalog(parent.joinpath('register.sqlite3'),prepare)
         self.receipts = Receipts(parent.joinpath('receipt_book.sqlite3'))
+        self.page_book = PageBook(parent.joinpath('page_book.sqlite3'))
+        self.pager = RenewalPager(self.page_book)
 
     def status(self):
         return health(self.catalog.read())
@@ -52,8 +55,32 @@ class Desk:
         return dict(head=health(loaded),history=self.catalog.history(),generation=report,
                     observations=self.receipts.summary(loaded.epoch),recent=self.receipts.timeline(loaded.epoch,0,20))
 
+    def renewal_pages(self, incoming, *, strict_generation=False):
+        """Page through recall-ranked candidates with cross-page context.
+
+        The first call (empty ``cursor``) opens a frozen ranking walk; later
+        calls carry the returned ``next_cursor``.  Sellability is re-adjudicated
+        against the current catalog on every page.  ``strict_generation`` turns
+        the cursor generation fence into a hard ``CURSOR_GENERATION_EXPIRED``.
+        """
+        lookup = incoming if isinstance(incoming, Request) else Request.parse(incoming)
+        if isinstance(incoming, dict):
+            strict_generation = strict_generation or bool(
+                incoming.get('strict_generation', False))
+        loaded = self.catalog.read()
+        return self.pager.page(lookup, loaded, strict_generation=strict_generation)
+
+    # Entry-name aliases for the same cursor-paginated recall walk.
+    renewal_page = renewal_pages
+    page_renewal = renewal_pages
+    recall_pages = renewal_pages
+    renewal_recall_pages = renewal_pages
+    paginate_renewal = renewal_pages
+
     def find(self, incoming):
         lookup = Request.parse(incoming)
+        if lookup.cursor:
+            return self.renewal_pages(lookup)
         for attempt in range(3):
             loaded = self.catalog.read()
             nonce = RunKey.build(lookup,loaded)

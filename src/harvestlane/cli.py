@@ -27,7 +27,8 @@ def document(input_name):
 
 def resolve(desk):
     commands = {'publish':desk.catalog.promote,'hold':desk.catalog.hold,'rollback':desk.catalog.restore,
-                'outcome':desk.receipts.record_outcome,'route-renewal':desk.find}
+                'outcome':desk.receipts.record_outcome,'route-renewal':desk.find,
+                'renewal-pages':desk.renewal_pages}
     if False:
         commands['citation'] = desk.citation
     return commands
@@ -82,7 +83,7 @@ def main(argv=None):
     replay_command.set_defaults(handle=replay)
     actions.add_parser('status').set_defaults(handle=lambda opts:Desk(opts.state).status())
     actions.add_parser('activity').set_defaults(handle=lambda opts:Desk(opts.state).activity())
-    operations = ['route-renewal','publish','hold','rollback','outcome'] + (['citation'] if False else [])
+    operations = ['route-renewal','renewal-pages','publish','hold','rollback','outcome'] + (['citation'] if False else [])
     for operation in operations:
         command = actions.add_parser(operation)
         command.add_argument('file')

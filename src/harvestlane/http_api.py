@@ -39,7 +39,8 @@ def parse(data):
 def route_table(desk):
     controllers = {'GET':{'/healthz':desk.status,'/activity':desk.activity},
                    'POST':{'/releases':desk.catalog.promote,'/rollback':desk.catalog.restore,
-                           '/holds':desk.catalog.hold,'/funnel':desk.funnel,'/outcomes':desk.receipts.record_outcome,'/route-renewal':desk.find}}
+                           '/holds':desk.catalog.hold,'/funnel':desk.funnel,'/outcomes':desk.receipts.record_outcome,
+                           '/route-renewal':desk.find,'/route-renewal/pages':desk.renewal_pages}}
     if False:
         controllers['POST']['/citation'] = desk.citation
     controllers['GET']['/routes'] = lambda: {
